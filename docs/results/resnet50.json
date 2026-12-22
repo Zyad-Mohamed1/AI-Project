@@ -1,0 +1,39 @@
+{
+  "name": "resnet50",
+  "title": "ResNet50",
+  "test_accuracy": 0.9706770159551531,
+  "test_precision": 0.9625367870255993,
+  "test_recall": 0.9635620707165824,
+  "test_macro_f1": 0.9628372510793267,
+  "val_macro_f1": 0.9678223434731005,
+  "parameters": 23532620,
+  "size_mb": 94.34296,
+  "train_minutes": 20.592641279283303,
+  "tune_minutes": 4.393488134183341,
+  "epochs": 17,
+  "gpu_ms": 5.873894499927701,
+  "cpu_ms": 114.51504899923748,
+  "device": "Tesla T4",
+  "seed": 42,
+  "batch_size": 32,
+  "config": {
+    "unfrozen": "last stage",
+    "fine_tune_lr": 0.0001,
+    "head_lr": 0.001,
+    "stage1_val_f1": 0.9253514732807928
+  },
+  "per_class_f1": {
+    "battery": 0.9894,
+    "biological": 0.9932,
+    "brown-glass": 0.9721,
+    "cardboard": 0.9769,
+    "clothes": 0.9874,
+    "green-glass": 0.9733,
+    "metal": 0.9153,
+    "paper": 0.9623,
+    "plastic": 0.9297,
+    "shoes": 0.9667,
+    "trash": 0.9709,
+    "white-glass": 0.917
+  }
+}

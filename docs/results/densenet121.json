@@ -1,0 +1,39 @@
+{
+  "name": "densenet121",
+  "title": "DenseNet121",
+  "test_accuracy": 0.9728331177231565,
+  "test_precision": 0.9628998990078766,
+  "test_recall": 0.9644929163161219,
+  "test_macro_f1": 0.9633085001519982,
+  "val_macro_f1": 0.966533976948687,
+  "parameters": 6966156,
+  "size_mb": 28.199216,
+  "train_minutes": 21.198694373049968,
+  "tune_minutes": 4.890270828333329,
+  "epochs": 17,
+  "gpu_ms": 13.795214499623398,
+  "cpu_ms": 99.11594300047,
+  "device": "Tesla T4",
+  "seed": 42,
+  "batch_size": 32,
+  "config": {
+    "unfrozen": "last dense block",
+    "fine_tune_lr": 0.0003,
+    "head_lr": 0.001,
+    "stage1_val_f1": 0.921402594198338
+  },
+  "per_class_f1": {
+    "battery": 0.9822,
+    "biological": 0.9864,
+    "brown-glass": 0.956,
+    "cardboard": 0.9734,
+    "clothes": 0.9918,
+    "green-glass": 0.9677,
+    "metal": 0.9289,
+    "paper": 0.9718,
+    "plastic": 0.9268,
+    "shoes": 0.9716,
+    "trash": 0.9806,
+    "white-glass": 0.9224
+  }
+}

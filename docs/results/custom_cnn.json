@@ -1,0 +1,36 @@
+{
+  "name": "custom_cnn",
+  "title": "Custom CNN (baseline)",
+  "test_accuracy": 0.7326433807675722,
+  "test_precision": 0.6879471217278486,
+  "test_recall": 0.7084075701799745,
+  "test_macro_f1": 0.6883161020907796,
+  "val_macro_f1": 0.7004994975102911,
+  "parameters": 391980,
+  "size_mb": 1.57176,
+  "train_minutes": 21.441232903650008,
+  "tune_minutes": 0.0,
+  "epochs": 20,
+  "gpu_ms": 0.7954730001529242,
+  "cpu_ms": 32.999727999822426,
+  "device": "Tesla T4",
+  "seed": 42,
+  "batch_size": 32,
+  "config": {
+    "learning_rate": 0.001
+  },
+  "per_class_f1": {
+    "battery": 0.651,
+    "biological": 0.8414,
+    "brown-glass": 0.7876,
+    "cardboard": 0.7986,
+    "clothes": 0.8602,
+    "green-glass": 0.8276,
+    "metal": 0.5556,
+    "paper": 0.654,
+    "plastic": 0.4783,
+    "shoes": 0.5616,
+    "trash": 0.64,
+    "white-glass": 0.6041
+  }
+}

@@ -1,0 +1,1 @@
+This is a text file, not a photo. Upload it to /predict to see the 400 error.

@@ -1,0 +1,20 @@
+# Models
+torch>=2.6
+torchvision>=0.21
+opencv-python>=4.10
+onnx>=1.17
+onnxruntime>=1.20
+onnxscript>=0.3
+
+# Notebooks
+numpy>=1.26
+pandas>=2.2
+scikit-learn>=1.5
+matplotlib>=3.9
+jupyterlab>=4.2
+kagglehub>=0.3
+
+# API and front end
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.9

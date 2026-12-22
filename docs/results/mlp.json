@@ -1,0 +1,36 @@
+{
+  "name": "mlp",
+  "title": "MLP (baseline)",
+  "test_accuracy": 0.6028460543337646,
+  "test_precision": 0.5238276288736786,
+  "test_recall": 0.5688132235103858,
+  "test_macro_f1": 0.5316218829702147,
+  "val_macro_f1": 0.5422402183845226,
+  "parameters": 6427916,
+  "size_mb": 25.717808,
+  "train_minutes": 20.873071763049985,
+  "tune_minutes": 0.0,
+  "epochs": 20,
+  "gpu_ms": 0.46441099993899115,
+  "cpu_ms": 2.4857584999153914,
+  "device": "Tesla T4",
+  "seed": 42,
+  "batch_size": 32,
+  "config": {
+    "learning_rate": 0.001
+  },
+  "per_class_f1": {
+    "battery": 0.6059,
+    "biological": 0.495,
+    "brown-glass": 0.5311,
+    "cardboard": 0.5552,
+    "clothes": 0.8151,
+    "green-glass": 0.7547,
+    "metal": 0.4413,
+    "paper": 0.398,
+    "plastic": 0.3379,
+    "shoes": 0.485,
+    "trash": 0.5432,
+    "white-glass": 0.4171
+  }
+}

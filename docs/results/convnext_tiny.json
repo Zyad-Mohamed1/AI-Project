@@ -1,0 +1,39 @@
+{
+  "name": "convnext_tiny",
+  "title": "ConvNeXt-Tiny",
+  "test_accuracy": 0.9810263044415697,
+  "test_precision": 0.9745486419953036,
+  "test_recall": 0.9787389458462018,
+  "test_macro_f1": 0.9764641313776932,
+  "val_macro_f1": 0.9792857790263773,
+  "parameters": 27829356,
+  "size_mb": 111.317424,
+  "train_minutes": 21.894304714183303,
+  "tune_minutes": 4.521492900466668,
+  "epochs": 17,
+  "gpu_ms": 5.735761999858369,
+  "cpu_ms": 145.83794200007105,
+  "device": "Tesla T4",
+  "seed": 42,
+  "batch_size": 32,
+  "config": {
+    "unfrozen": "whole network",
+    "fine_tune_lr": 0.0001,
+    "head_lr": 0.001,
+    "stage1_val_f1": 0.93950872729179
+  },
+  "per_class_f1": {
+    "battery": 0.9965,
+    "biological": 0.9932,
+    "brown-glass": 0.9724,
+    "cardboard": 0.9773,
+    "clothes": 0.9905,
+    "green-glass": 0.9785,
+    "metal": 0.9536,
+    "paper": 0.9808,
+    "plastic": 0.9653,
+    "shoes": 0.9767,
+    "trash": 0.9855,
+    "white-glass": 0.9474
+  }
+}

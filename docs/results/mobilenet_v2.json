@@ -1,0 +1,39 @@
+{
+  "name": "mobilenet_v2",
+  "title": "MobileNetV2",
+  "test_accuracy": 0.9633462699439413,
+  "test_precision": 0.9488562445860214,
+  "test_recall": 0.9541370190630536,
+  "test_macro_f1": 0.9507007680788969,
+  "val_macro_f1": 0.9635452747191273,
+  "parameters": 2239244,
+  "size_mb": 9.093424,
+  "train_minutes": 19.78841831331671,
+  "tune_minutes": 4.214368174566668,
+  "epochs": 17,
+  "gpu_ms": 6.470936999903643,
+  "cpu_ms": 37.21224700029779,
+  "device": "Tesla T4",
+  "seed": 42,
+  "batch_size": 32,
+  "config": {
+    "unfrozen": "last 5 blocks",
+    "fine_tune_lr": 0.0003,
+    "head_lr": 0.001,
+    "stage1_val_f1": 0.9034139419433699
+  },
+  "per_class_f1": {
+    "battery": 0.9673,
+    "biological": 0.9899,
+    "brown-glass": 0.9503,
+    "cardboard": 0.9734,
+    "clothes": 0.9906,
+    "green-glass": 0.9626,
+    "metal": 0.8651,
+    "paper": 0.9595,
+    "plastic": 0.9004,
+    "shoes": 0.9608,
+    "trash": 0.9756,
+    "white-glass": 0.913
+  }
+}

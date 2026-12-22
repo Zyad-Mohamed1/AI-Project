@@ -1,0 +1,1683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>EcoSort AI • 12-Class Vision</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23062a20'/%3E%3Cpath d='M23 8c-8 0-13 4-13 10.5 0 1.3.3 2.5.8 3.4 3.8-5.2 7.4-7.3 10-8.3-3 1.9-6.2 4.8-8.6 9.6 1 .5 2.1.7 3.3.7 6.3 0 8.5-6.8 7.5-15.9z' fill='%2334d399'/%3E%3C/svg%3E">
+<!--
+  EcoSort AI - web page of the Waste and Recycling Classification project.
+  One self-contained file: plain HTML, CSS and JavaScript, no libraries and no internet needed.
+
+  Open it from the API (python -m uvicorn api.app:app, then http://127.0.0.1:8000), or open the file
+  directly; it then talks to http://127.0.0.1:8000. Another address can be given with ?api=http://host:port
+-->
+<style>
+/* ================================================================
+   1. Design tokens
+   ================================================================ */
+:root {
+  --bg-0: #070a09;
+  --bg-1: #064e3b;
+  --glass: rgba(9, 25, 20, 0.58);
+  --glass-deep: rgba(2, 9, 7, 0.55);
+  --line: rgba(110, 231, 183, 0.14);
+  --line-strong: rgba(52, 211, 153, 0.45);
+  --ink: #e1eee7;          /* main text: light, never pure white */
+  --ink-2: #a7bdb2;        /* secondary text */
+  --ink-3: #6e877b;        /* hints */
+  --emerald: #34d399;
+  --cyan: #22d3ee;
+
+  /* bins */
+  --c-recyclable: #60a5fa;
+  --c-glass: #fbbf24;
+  --c-compost: #4ade80;
+  --c-hazard: #f87171;
+  --c-textile: #c084fc;
+  --c-general: #a1a9b0;
+
+  --font-ui: "Bahnschrift", "DIN Alternate", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "SFMono-Regular", ui-monospace, monospace;
+
+  --r-card: 22px;
+  --r-inner: 14px;
+  --r-control: 11px;
+  --gap: 18px;
+}
+
+/* ================================================================
+   2. Base
+   ================================================================ */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html { color-scheme: dark; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+  background:
+    radial-gradient(1100px 760px at 10% -12%, rgba(6, 78, 59, 0.95), rgba(6, 78, 59, 0) 70%),
+    radial-gradient(900px 640px at 105% 115%, rgba(8, 145, 178, 0.14), transparent 70%),
+    radial-gradient(circle at 40% 30%, #064e3b 0%, #070a09 78%) fixed;
+  background-color: var(--bg-0);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+/* faint sorting-floor grid behind everything */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(110, 231, 183, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(110, 231, 183, 0.035) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse at 25% 0%, #000 0%, transparent 72%);
+          mask-image: radial-gradient(ellipse at 25% 0%, #000 0%, transparent 72%);
+}
+
+h1, h2, h3, p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+/* ================================================================
+   3. Controls
+   ================================================================ */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 9px 16px;
+  border-radius: var(--r-control);
+  border: 1px solid var(--line);
+  background: rgba(110, 231, 183, 0.06);
+  color: var(--ink);
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color .2s, background-color .2s, box-shadow .2s;
+}
+.btn:hover:not(:disabled) { border-color: var(--line-strong); background: rgba(52, 211, 153, 0.12); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, #10b981, #0e9fb5);
+  color: #03140f;
+  font-weight: 600;
+  box-shadow: 0 8px 24px -12px rgba(16, 185, 129, .9);
+}
+.btn.primary:hover:not(:disabled) { background: linear-gradient(135deg, #34d399, #22c3dd); }
+.btn.small { padding: 5px 11px; font-size: .85rem; }
+
+/* toggle button with a small switch inside (aria-pressed holds the state) */
+.toggle {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 8px 14px 8px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--glass-deep);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.toggle .knob {
+  position: relative; width: 30px; height: 17px; border-radius: 99px;
+  background: rgba(110, 231, 183, 0.14); transition: background-color .2s;
+}
+.toggle .knob::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%;
+  background: var(--ink-3); transition: transform .2s, background-color .2s;
+}
+.toggle[aria-pressed="true"] { color: var(--ink); border-color: var(--line-strong); }
+.toggle[aria-pressed="true"] .knob { background: rgba(52, 211, 153, 0.35); }
+.toggle[aria-pressed="true"] .knob::after { transform: translateX(13px); background: var(--emerald); }
+.toggle:disabled { opacity: .45; cursor: not-allowed; }
+
+select {
+  appearance: none;
+  padding: 8px 34px 8px 12px;
+  border-radius: var(--r-control);
+  border: 1px solid var(--line);
+  background: var(--glass-deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2334d399' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 12px center;
+  cursor: pointer;
+  max-width: 100%;
+}
+select:hover { border-color: var(--line-strong); }
+option { background: #0b1a15; color: var(--ink); }
+
+input[type="range"] { accent-color: var(--emerald); width: 120px; }
+input[type="checkbox"] { accent-color: var(--emerald); width: 16px; height: 16px; }
+
+/* ================================================================
+   4. Top bar
+   ================================================================ */
+.topbar {
+  position: sticky; top: 0; z-index: 30;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
+  padding: 12px 24px;
+  background: rgba(4, 13, 10, 0.66);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+          backdrop-filter: blur(14px) saturate(130%);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-name { font-size: 1.15rem; font-weight: 600; letter-spacing: .01em; white-space: nowrap; }
+.brand-sub { color: var(--ink-2); white-space: nowrap; }
+.brand-sep { color: var(--emerald); }
+
+.tabs {
+  display: flex; gap: 4px; padding: 4px;
+  border-radius: 14px; border: 1px solid var(--line); background: rgba(2, 9, 7, 0.6);
+}
+.tab {
+  border: 0; background: transparent; color: var(--ink-2);
+  padding: 8px 18px; border-radius: 10px; font-weight: 500; cursor: pointer; white-space: nowrap;
+  transition: color .2s, background-color .2s, box-shadow .2s;
+}
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] {
+  color: var(--ink);
+  background: linear-gradient(180deg, rgba(52, 211, 153, 0.2), rgba(34, 211, 238, 0.07));
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.38), 0 0 20px -6px rgba(52, 211, 153, 0.6);
+}
+
+.topbar-right { display: flex; justify-content: flex-end; align-items: center; gap: 14px; }
+.demo-switch { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: .9rem; cursor: pointer; white-space: nowrap; }
+.demo-switch:has(input:disabled) { opacity: .5; cursor: not-allowed; }
+
+.status-pill {
+  --dot: var(--ink-3);
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 13px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--dot) 45%, transparent);
+  background: color-mix(in srgb, var(--dot) 10%, transparent);
+  font-family: var(--font-mono); font-size: .8rem; white-space: nowrap; cursor: pointer;
+}
+.status-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 10px var(--dot); }
+.status-pill[data-state="online"] { --dot: var(--emerald); }
+.status-pill[data-state="offline"] { --dot: var(--c-hazard); }
+.status-pill[data-state="demo"] { --dot: var(--c-glass); }
+
+/* ================================================================
+   5. Layout, cards, banner
+   ================================================================ */
+main { max-width: 1440px; margin: 0 auto; padding: 22px 24px 48px; }
+
+.banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  margin-bottom: var(--gap); padding: 12px 16px;
+  border-radius: var(--r-inner);
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  background: rgba(127, 29, 29, 0.38);
+  color: #fecaca;
+}
+.banner.info { border-color: rgba(52, 211, 153, 0.45); background: rgba(6, 78, 59, 0.5); color: #c9f5df; }
+.banner-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.banner code { font-family: var(--font-mono); font-size: .88em; padding: 1px 6px; border-radius: 6px; background: rgba(0, 0, 0, .3); }
+
+.card {
+  position: relative; min-width: 0;
+  padding: 20px;
+  border-radius: var(--r-card);
+  border: 1px solid var(--line);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+          backdrop-filter: blur(14px) saturate(125%);
+  box-shadow: inset 0 1px 0 rgba(167, 243, 208, 0.06), 0 24px 48px -30px rgba(0, 0, 0, 0.85);
+}
+.card-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 14px; }
+.card-head h2 { font-size: 1rem; font-weight: 600; color: var(--ink-2); letter-spacing: .01em; }
+.hint { color: var(--ink-3); font-size: .88rem; }
+.demo-flag { color: var(--c-glass); font-family: var(--font-mono); font-size: .78rem; }
+
+.badge {
+  --badge: var(--ink-3);
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 11px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--badge) 50%, transparent);
+  background: color-mix(in srgb, var(--badge) 14%, transparent);
+  color: var(--badge);
+  font: 600 .72rem/1.2 var(--font-mono); letter-spacing: .06em;
+}
+.badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--badge); }
+
+/* ================================================================
+   6. Photo stage: photo + Grad-CAM layer + scan line
+   ================================================================ */
+.drop {
+  position: relative;
+  display: grid; place-items: center;
+  min-height: 340px; padding: 14px;
+  border-radius: 16px;
+  border: 1.5px dashed rgba(110, 231, 183, 0.28);
+  background: rgba(2, 8, 6, 0.5);
+  cursor: pointer;
+  transition: border-color .2s, background-color .2s;
+}
+.drop:hover, .drop.dragging { border-color: var(--emerald); background: rgba(6, 46, 34, 0.5); }
+.drop.has-photo { border-style: solid; border-color: var(--line); }
+.drop-empty { display: grid; justify-items: center; gap: 8px; text-align: center; color: var(--ink-2); padding: 20px; }
+.drop-empty svg { color: var(--emerald); margin-bottom: 4px; }
+.drop-empty strong { color: var(--ink); font-weight: 500; font-size: 1.05rem; }
+
+.frame { display: grid; place-items: center; min-height: 240px; padding: 10px; border-radius: 16px; background: rgba(2, 8, 6, 0.5); border: 1px solid var(--line); }
+
+.stage { position: relative; line-height: 0; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+.stage img { display: block; width: 100%; height: 100%; }
+.stage .xray { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.stage.show-xray .xray { opacity: var(--xray, .55); }
+
+.stage .laser {
+  position: absolute; left: 0; right: 0; top: 0; height: 2px;
+  background: var(--emerald);
+  box-shadow: 0 0 12px 2px rgba(52, 211, 153, .95), 0 0 42px 10px rgba(52, 211, 153, .3);
+  opacity: 0; pointer-events: none;
+}
+.stage::after {           /* grid that appears while scanning */
+  content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  background:
+    linear-gradient(rgba(52, 211, 153, .10) 1px, transparent 1px) 0 0 / 100% 18px,
+    linear-gradient(90deg, rgba(52, 211, 153, .06) 1px, transparent 1px) 0 0 / 18px 100%;
+  transition: opacity .3s;
+}
+.stage.scanning::after { opacity: 1; }
+.stage.scanning .laser { opacity: 1; animation: sweep 1.3s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
+@keyframes sweep { from { top: 0; } to { top: calc(100% - 2px); } }
+
+/* ================================================================
+   7. Tab 1 - Smart Scanner (bento grid)
+   ================================================================ */
+.bento {
+  display: grid;
+  grid-template-columns: minmax(0, 42fr) minmax(0, 29fr) minmax(0, 29fr);
+  grid-template-rows: auto 1fr;
+  gap: var(--gap);
+}
+.card-scanner { grid-column: 1; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 14px; }
+.card-scanner .card-head { margin-bottom: 0; }
+.card-bin { grid-column: 2 / span 2; }
+.card-top3 { grid-column: 2; }
+.card-telemetry { grid-column: 3; }
+
+.scanner-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.opacity { display: inline-flex; align-items: center; gap: 10px; color: var(--ink-2); font-size: .9rem; }
+.opacity output { font-family: var(--font-mono); min-width: 3.5ch; }
+.scanner-actions { display: flex; gap: 10px; margin-top: auto; }
+
+/* where-it-goes card */
+.card-bin { --bin: var(--emerald); transition: border-color .3s, box-shadow .3s; }
+.card-bin.has-result {
+  border-color: color-mix(in srgb, var(--bin) 55%, transparent);
+  box-shadow: inset 0 1px 0 rgba(167, 243, 208, 0.06), 0 0 38px -12px color-mix(in srgb, var(--bin) 75%, transparent);
+}
+.bin-empty { color: var(--ink-2); max-width: 46ch; padding: 18px 0 8px; font-size: 1.05rem; }
+.bin-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+.bin-class {
+  font-size: clamp(2.3rem, 4.2vw, 3.6rem); font-weight: 600; line-height: 1.02; letter-spacing: -.01em;
+  font-stretch: 80%; font-variation-settings: "wdth" 80;
+}
+.bin-conf { font-size: 1.6rem; color: var(--bin); }
+.bin-route { margin-top: 10px; color: var(--ink-2); font-size: 1.05rem; }
+.bin-route strong { color: var(--ink); font-weight: 600; }
+.bin-tip {
+  margin-top: 14px; padding: 12px 14px; max-width: 70ch;
+  border-left: 3px solid var(--bin); border-radius: 0 10px 10px 0;
+  background: color-mix(in srgb, var(--bin) 8%, transparent);
+}
+.warn { margin-top: 10px; color: var(--c-glass); font-size: .92rem; }
+
+/* top-3 bars (also used in the arena) */
+.top3 { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.top3 li { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: baseline; color: var(--ink-2); }
+.top3 li:first-child { color: var(--ink); }
+.top3 .pct { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.top3 .bar { grid-column: 1 / -1; height: 8px; border-radius: 99px; background: rgba(110, 231, 183, 0.08); overflow: hidden; }
+.top3 .fill { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--fill); transition: width .7s cubic-bezier(.2, .8, .2, 1); }
+.top3 li:not(:first-child) .fill { opacity: .55; }
+.empty-line { color: var(--ink-3); }
+
+/* telemetry */
+.metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+.metric .value { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 1.55rem; line-height: 1.1; color: var(--ink); }
+.metric .unit { font-family: var(--font-mono); font-size: .8rem; color: var(--ink-3); margin-left: 3px; }
+.metric .label { color: var(--ink-3); font-size: .84rem; }
+.telemetry-model { margin: -4px 0 12px; font-family: var(--font-mono); font-size: .82rem; color: var(--cyan); }
+.impact {
+  display: flex; gap: 10px; margin-top: 16px; padding-top: 14px;
+  border-top: 1px solid var(--line); color: var(--ink-2); font-size: .9rem;
+}
+.impact svg { flex-shrink: 0; color: var(--emerald); margin-top: 2px; }
+
+/* ================================================================
+   8. Tab 2 - Live Vision HUD
+   ================================================================ */
+.hud { display: grid; grid-template-columns: minmax(0, 68fr) minmax(0, 32fr); gap: var(--gap); align-items: start; }
+.hud-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  margin-bottom: 14px; padding: 8px 12px;
+  border-radius: 12px; border: 1px solid var(--line); background: rgba(2, 8, 6, 0.65);
+  font-family: var(--font-mono); font-size: .82rem; color: var(--ink-3);
+}
+.hud-bar b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.hud-bar select { font-family: var(--font-mono); font-size: .82rem; padding: 5px 30px 5px 10px; }
+.live { color: var(--ink-3); font-weight: 600; letter-spacing: .04em; }
+.live.on { color: var(--c-hazard); }
+.live.on .rec { animation: blink 1.1s steps(2, start) infinite; }
+@keyframes blink { to { visibility: hidden; } }
+
+.viewport {
+  --target: rgba(225, 238, 231, 0.5);
+  position: relative; aspect-ratio: 16 / 10; overflow: hidden;
+  container-type: size;
+  border-radius: 16px; border: 1px solid var(--line); background: #020504;
+}
+.viewport video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.viewport::before {         /* faint scan lines */
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .16) 0 1px, transparent 1px 3px);
+}
+.reticle { position: absolute; z-index: 3; width: 34px; height: 34px; border: 2px solid rgba(52, 211, 153, .8); }
+.reticle.tl { top: 14px; left: 14px; border-right: 0; border-bottom: 0; border-top-left-radius: 7px; }
+.reticle.tr { top: 14px; right: 14px; border-left: 0; border-bottom: 0; border-top-right-radius: 7px; }
+.reticle.bl { bottom: 14px; left: 14px; border-right: 0; border-top: 0; border-bottom-left-radius: 7px; }
+.reticle.br { bottom: 14px; right: 14px; border-left: 0; border-top: 0; border-bottom-right-radius: 7px; }
+
+.target {   /* the square that is sent to the model: 62% of the shorter side (LIVE_SIDE in the script) */
+  position: absolute; z-index: 2; left: 50%; top: 50%;
+  width: 62cqmin; height: 62cqmin; transform: translate(-50%, -50%);
+  border: 2px solid var(--target); border-radius: 18px;
+  box-shadow: 0 0 0 100vmax rgba(1, 5, 4, .32), 0 0 30px -4px var(--target);
+  transition: border-color .25s, box-shadow .25s;
+}
+.target .sweep {
+  position: absolute; left: 10px; right: 10px; top: 8px; height: 2px; opacity: 0;
+  background: linear-gradient(90deg, transparent, var(--target), transparent);
+}
+.viewport.live .target .sweep { opacity: .9; animation: sweep-target 2.4s ease-in-out infinite alternate; }
+@keyframes sweep-target { from { top: 8px; } to { top: calc(100% - 10px); } }
+.target-label {
+  position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%);
+  display: grid; justify-items: center; gap: 2px;
+  padding: 7px 14px; white-space: nowrap;
+  border-radius: 12px; border: 1px solid var(--target);
+  background: rgba(2, 9, 7, 0.82);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  font-family: var(--font-mono); font-size: .9rem;
+}
+.target-label b { font-size: 1.02rem; letter-spacing: .03em; color: var(--ink); }
+.target-label span { color: var(--ink-2); font-size: .8rem; }
+
+.viewport-off {
+  position: absolute; inset: 0; z-index: 3;
+  display: grid; place-content: center; justify-items: center; gap: 12px;
+  text-align: center; color: var(--ink-2); padding: 20px;
+  background: radial-gradient(circle at center, rgba(6, 46, 34, .55), rgba(2, 5, 4, .92) 70%);
+}
+.viewport-off strong { color: var(--ink); font-size: 1.1rem; font-weight: 500; }
+.hud-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 14px; }
+.hud-controls .check { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); margin-left: auto; cursor: pointer; }
+
+/* session log */
+.counters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.counter { padding: 12px 14px; border-radius: var(--r-inner); background: var(--glass-deep); border: 1px solid var(--line); }
+.counter .value { font-family: var(--font-mono); font-size: 1.9rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.counter .label { color: var(--ink-3); font-size: .84rem; }
+.mini-counts { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 7px; }
+.mini-counts li { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 10px; font-size: .9rem; color: var(--ink-2); }
+.mini-counts .dot, .feed .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.mini-counts .n { font-family: var(--font-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+.feed {
+  list-style: none; margin: 0; padding: 4px 0 0; display: grid; gap: 6px;
+  max-height: 360px; overflow-y: auto; border-top: 1px solid var(--line);
+  scrollbar-width: thin; scrollbar-color: rgba(52, 211, 153, .3) transparent;
+}
+.feed li {
+  display: grid; grid-template-columns: auto 9px 1fr auto; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 10px; font-size: .9rem;
+  animation: arrive 1.2s ease-out;
+}
+.feed time, .feed .conf { font-family: var(--font-mono); font-size: .8rem; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.feed .what small { display: block; color: var(--ink-3); font-size: .78rem; }
+@keyframes arrive { from { background: rgba(52, 211, 153, .18); } to { background: transparent; } }
+.feed-empty { color: var(--ink-3); padding-top: 12px; border-top: 1px solid var(--line); }
+
+/* ================================================================
+   9. Tab 3 - Model Arena
+   ================================================================ */
+.arena { display: grid; gap: var(--gap); }
+.arena-input { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; }
+.arena-drop {
+  width: 104px; height: 104px; display: grid; place-items: center; overflow: hidden; padding: 0;
+  border-radius: 16px; border: 1.5px dashed rgba(110, 231, 183, 0.3); background: rgba(2, 8, 6, 0.5);
+  color: var(--emerald); cursor: pointer;
+}
+.arena-drop:hover, .arena-drop.dragging { border-color: var(--emerald); }
+.arena-drop img { width: 100%; height: 100%; object-fit: cover; }
+.arena-text strong { display: block; font-weight: 500; font-size: 1.05rem; }
+.arena-text p { color: var(--ink-2); }
+.arena-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+
+.arena-split { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); gap: 0 var(--gap); align-items: stretch; }
+.versus { position: relative; display: grid; place-items: center; }
+.versus::before { content: ""; position: absolute; top: 0; bottom: 0; width: 1px; background: linear-gradient(transparent, var(--line-strong), transparent); }
+.versus span {
+  position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid var(--line-strong); background: #06140f; font-family: var(--font-mono); color: var(--emerald);
+}
+.side { display: flex; flex-direction: column; gap: 14px; }
+.side .card-head { margin-bottom: 0; }
+.side-label { font-family: var(--font-mono); color: var(--ink-3); font-size: .85rem; }
+.side-result { display: grid; gap: 12px; }
+.side-class { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.side-class strong { font-size: 1.9rem; font-weight: 600; line-height: 1.1; font-stretch: 85%; font-variation-settings: "wdth" 85; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.stat { padding: 10px 12px; border-radius: 12px; background: var(--glass-deep); border: 1px solid var(--line); }
+.stat .value { font-family: var(--font-mono); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.stat .label { color: var(--ink-3); font-size: .78rem; }
+.stat.win { border-color: rgba(52, 211, 153, .55); box-shadow: 0 0 18px -8px rgba(52, 211, 153, .9); }
+.stat.win .value { color: var(--emerald); }
+
+.verdict { border-color: var(--line-strong); }
+.verdict-head { font-size: 1.25rem; font-weight: 500; }
+.verdict-lines { display: grid; gap: 4px; margin-top: 8px; color: var(--ink-2); }
+.agree { color: var(--emerald); }
+.disagree { color: var(--c-glass); }
+
+/* ================================================================
+   10. Responsive and reduced motion
+   ================================================================ */
+@media (max-width: 1100px) {
+  .topbar { grid-template-columns: 1fr auto; }
+  .tabs { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+  .bento { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: none; }
+  .card-scanner { grid-column: 1 / -1; grid-row: auto; }
+  .card-bin { grid-column: 1 / -1; }
+  .card-top3 { grid-column: 1; }
+  .card-telemetry { grid-column: 2; }
+  .hud { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  main { padding: 16px 12px 36px; }
+  .topbar { padding: 10px 12px; }
+  .topbar { gap: 10px; }
+  .brand-sub, .brand-sep, .wide-only { display: none; }
+  .topbar-right { gap: 10px; }
+  .tabs { width: 100%; }
+  .tab { flex: 1; padding: 8px 4px; font-size: .86rem; }
+  .bento { grid-template-columns: minmax(0, 1fr); }
+  .card-top3, .card-telemetry { grid-column: 1; }
+  .arena-input { grid-template-columns: auto minmax(0, 1fr); }
+  .arena-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .arena-split { grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+  .versus { height: 44px; }
+  .versus::before { display: none; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hud-controls .check { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  .stage.scanning .laser { top: 50%; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============================ Top bar ============================ -->
+<header class="topbar">
+  <div class="brand">
+    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+      <defs><linearGradient id="logo-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>
+      <path d="M4 10V5.5A1.5 1.5 0 0 1 5.5 4H10M22 4h4.5A1.5 1.5 0 0 1 28 5.5V10M28 22v4.5a1.5 1.5 0 0 1-1.5 1.5H22M10 28H5.5A1.5 1.5 0 0 1 4 26.5V22" fill="none" stroke="url(#logo-gradient)" stroke-width="2" stroke-linecap="round"/>
+      <path d="M22 9.5c-7 0-11.5 3.7-11.5 9.4 0 1.2.3 2.2.7 3 3.4-4.6 6.7-6.5 9-7.4-2.7 1.7-5.6 4.3-7.7 8.5.9.4 1.9.6 3 .6 5.6 0 7.5-6.1 6.5-14.1z" fill="url(#logo-gradient)"/>
+    </svg>
+    <span class="brand-name">EcoSort AI</span>
+    <span class="brand-sep" aria-hidden="true">•</span>
+    <span class="brand-sub">12-Class Vision</span>
+  </div>
+
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button class="tab" role="tab" id="tab-scanner" data-tab="scanner" aria-controls="view-scanner" aria-selected="true">Smart Scanner</button>
+    <button class="tab" role="tab" id="tab-hud" data-tab="hud" aria-controls="view-hud" aria-selected="false" tabindex="-1">Live Vision HUD</button>
+    <button class="tab" role="tab" id="tab-arena" data-tab="arena" aria-controls="view-arena" aria-selected="false" tabindex="-1">Model Arena</button>
+  </nav>
+
+  <div class="topbar-right">
+    <label class="demo-switch" title="Made-up results so the page can be previewed without the API">
+      <input type="checkbox" id="demo-toggle"> <span>Demo<span class="wide-only"> mode</span></span>
+    </label>
+    <button class="status-pill" id="status-pill" data-state="checking" title="Check the API again">
+      <span class="dot" aria-hidden="true"></span><span><span id="status-text">Checking API…</span><span class="wide-only" id="status-extra"></span></span>
+    </button>
+  </div>
+</header>
+
+<main>
+  <!-- error / info banner -->
+  <div class="banner" id="banner" role="alert" hidden>
+    <p id="banner-text"></p>
+    <div class="banner-actions">
+      <button class="btn small" id="banner-demo" hidden>Use demo mode</button>
+      <button class="btn small" id="banner-close" aria-label="Dismiss message">✕</button>
+    </div>
+  </div>
+
+  <!-- ====================== Tab 1: Smart Scanner ====================== -->
+  <section class="view bento" id="view-scanner" data-view="scanner" role="tabpanel" aria-labelledby="tab-scanner">
+
+    <!-- 1. input scanner -->
+    <article class="card card-scanner">
+      <header class="card-head">
+        <h2>Scan an item</h2>
+        <label class="sr-only" for="scan-model">Model</label>
+        <select id="scan-model"></select>
+      </header>
+
+      <div class="drop" id="scan-drop" data-maxh="430" tabindex="0" role="button" aria-label="Upload a photo: drop it here, paste it, or press Enter to choose a file">
+        <input type="file" id="scan-file" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
+        <div class="drop-empty">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><path d="M12 16V8M8.5 11.5 12 8l3.5 3.5"/>
+          </svg>
+          <strong>Drop a photo of one waste item</strong>
+          <span>or click to choose a file, or paste with Ctrl+V</span>
+          <span class="hint">JPG, PNG, WebP or BMP, up to 10 MB</span>
+        </div>
+        <div class="stage" hidden>
+          <img class="photo" alt="The uploaded photo">
+          <img class="xray" alt="">
+          <div class="laser"></div>
+        </div>
+      </div>
+
+      <div class="scanner-controls">
+        <button class="toggle" id="xray-toggle" aria-pressed="false"><span class="knob" aria-hidden="true"></span>Grad-CAM X-ray</button>
+        <label class="opacity">Opacity
+          <input type="range" id="xray-opacity" min="0" max="100" value="55">
+          <output id="xray-opacity-out" for="xray-opacity">55%</output>
+        </label>
+      </div>
+      <p class="hint" id="xray-note">Grad-CAM shows which parts of the photo the model looked at.</p>
+
+      <div class="scanner-actions">
+        <button class="btn primary" id="scan-again" disabled>Scan again</button>
+        <button class="btn" id="scan-choose">Choose another photo</button>
+      </div>
+    </article>
+
+    <!-- 2. smart bin routing -->
+    <article class="card card-bin" id="bin-card" aria-live="polite">
+      <header class="card-head">
+        <h2>Where it goes</h2>
+        <span class="badge" id="bin-badge" hidden></span>
+      </header>
+      <p class="bin-empty" id="bin-empty">Scan a photo and this card names the material, the bin it belongs in, and how to throw it away properly.</p>
+      <div id="bin-result" hidden>
+        <div class="bin-main">
+          <span class="bin-class" id="bin-class"></span>
+          <span class="bin-conf mono" id="bin-conf"></span>
+        </div>
+        <p class="bin-route">Route to <strong id="bin-route"></strong></p>
+        <p class="bin-tip" id="bin-tip"></p>
+        <p class="warn" id="bin-low" hidden>The model is not sure. Check the other guesses, or retake the photo with one item on a plain background.</p>
+        <p class="demo-flag" data-demo hidden>Demo result: made-up numbers, not from a model.</p>
+      </div>
+    </article>
+
+    <!-- 3. top-3 -->
+    <article class="card card-top3">
+      <header class="card-head"><h2>Top 3 guesses</h2></header>
+      <ol class="top3" id="scan-top3"><li class="empty-line">No scan yet.</li></ol>
+    </article>
+
+    <!-- 4. telemetry -->
+    <article class="card card-telemetry">
+      <header class="card-head"><h2>Model telemetry</h2></header>
+      <p class="telemetry-model" id="t-model">No model has run yet</p>
+      <div class="metrics">
+        <div class="metric"><div><span class="value" id="t-ms">—</span><span class="unit">ms</span></div><div class="label">Inference time</div></div>
+        <div class="metric"><div><span class="value" id="t-mb">—</span><span class="unit">MB</span></div><div class="label">Model size</div></div>
+        <div class="metric"><div><span class="value" id="t-cam">—</span><span class="unit">ms</span></div><div class="label">Grad-CAM time</div></div>
+        <div class="metric"><div><span class="value" id="t-acc">—</span></div><div class="label">Test-set accuracy</div></div>
+      </div>
+      <p class="impact">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 4c-9 0-15 4.5-15 11.5 0 1.6.4 3 1 4 4-5.6 8-8 11-9-3.3 2-7 5.4-9.4 10.5 1 .4 2.2.7 3.5.7C18 21.7 21 14 20 4z"/></svg>
+        <span id="t-impact">The environmental note for the scanned item appears here.</span>
+      </p>
+    </article>
+  </section>
+
+  <!-- ====================== Tab 2: Live Vision HUD ====================== -->
+  <section class="view hud" id="view-hud" data-view="hud" role="tabpanel" aria-labelledby="tab-hud" hidden>
+
+    <article class="card">
+      <div class="hud-bar">
+        <span class="live" id="live-dot"><span class="rec">●</span> LIVE CAM</span>
+        <label>Model <select id="hud-model" aria-label="Model for the live camera"></select></label>
+        <span>FPS <b id="hud-fps">0</b></span>
+        <span>Inference <b id="hud-ms">—</b> ms</span>
+        <span>Round trip <b id="hud-rtt">—</b> ms</span>
+        <span>Scans/s <b id="hud-rate">0.0</b></span>
+      </div>
+
+      <div class="viewport" id="viewport">
+        <video id="video" playsinline muted></video>
+        <div class="reticle tl"></div><div class="reticle tr"></div><div class="reticle bl"></div><div class="reticle br"></div>
+        <div class="target" id="target">
+          <div class="sweep"></div>
+          <div class="target-label" aria-live="polite">
+            <b id="target-class">Camera off</b>
+            <span id="target-route">Hold one item inside the square</span>
+          </div>
+        </div>
+        <div class="viewport-off" id="viewport-off">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M15 10l5-3v10l-5-3"/><rect x="3" y="6" width="12" height="12" rx="2"/></svg>
+          <strong>The camera is off</strong>
+          <span>Start it, then hold one item inside the square. Only the square is sent to the model.</span>
+        </div>
+      </div>
+
+      <div class="hud-controls">
+        <button class="btn primary" id="cam-start">Start camera</button>
+        <button class="btn" id="cam-stop" disabled>Stop camera</button>
+        <button class="btn" id="log-item" disabled title="Shortcut: L">Log item</button>
+        <label class="check"><input type="checkbox" id="auto-log" checked> Log steady items automatically</label>
+      </div>
+      <p class="demo-flag" id="hud-demo" data-demo hidden>Demo mode: the labels are made up, not from a model.</p>
+    </article>
+
+    <aside class="card" aria-labelledby="log-title">
+      <header class="card-head">
+        <h2 id="log-title">Conveyor log</h2>
+        <button class="btn small" id="log-clear">Clear</button>
+      </header>
+      <div class="counters">
+        <div class="counter"><div class="value" id="c-total">0</div><div class="label">Items sorted</div></div>
+        <div class="counter"><div class="value" id="c-recyclable">0%</div><div class="label">Recyclable</div></div>
+      </div>
+      <ul class="mini-counts" id="mini-counts"></ul>
+      <ol class="feed" id="feed" hidden></ol>
+      <p class="feed-empty" id="feed-empty">Items appear here when they stay steady in the square for a second, or when you press Log item.</p>
+    </aside>
+  </section>
+
+  <!-- ====================== Tab 3: Model Arena ====================== -->
+  <section class="view arena" id="view-arena" data-view="arena" role="tabpanel" aria-labelledby="tab-arena" hidden>
+
+    <article class="card arena-input">
+      <button class="arena-drop" id="arena-drop" aria-label="Choose the photo to compare">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 16V8M8.5 11.5 12 8l3.5 3.5"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg>
+      </button>
+      <input type="file" id="arena-file" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
+      <div class="arena-text">
+        <strong id="arena-photo-name">One photo, two models</strong>
+        <p>Both models classify the same photo, so you can see what the faster or smaller one gives up.</p>
+      </div>
+      <div class="arena-actions">
+        <button class="btn" id="arena-reuse" disabled>Use the Smart Scanner photo</button>
+        <button class="toggle" id="arena-cam" aria-pressed="false"><span class="knob" aria-hidden="true"></span>Compare Grad-CAM</button>
+        <button class="btn primary" id="arena-run" disabled>Run comparison</button>
+      </div>
+    </article>
+
+    <div class="arena-split">
+      <article class="card side" data-side="a">
+        <header class="card-head">
+          <span class="side-label">Model A</span>
+          <select id="arena-a" aria-label="Model A"></select>
+        </header>
+        <div class="frame" data-maxh="300">
+          <p class="hint frame-empty">No photo yet</p>
+          <div class="stage" hidden><img class="photo" alt="Photo for model A"><img class="xray" alt=""><div class="laser"></div></div>
+        </div>
+        <div class="side-result"><p class="hint">Press Run comparison.</p></div>
+      </article>
+
+      <div class="versus" aria-hidden="true"><span>vs</span></div>
+
+      <article class="card side" data-side="b">
+        <header class="card-head">
+          <span class="side-label">Model B</span>
+          <select id="arena-b" aria-label="Model B"></select>
+        </header>
+        <div class="frame" data-maxh="300">
+          <p class="hint frame-empty">No photo yet</p>
+          <div class="stage" hidden><img class="photo" alt="Photo for model B"><img class="xray" alt=""><div class="laser"></div></div>
+        </div>
+        <div class="side-result"><p class="hint">Press Run comparison.</p></div>
+      </article>
+    </div>
+
+    <article class="card verdict" id="verdict" aria-live="polite">
+      <p class="verdict-head" id="verdict-head">Pick a photo and two models, then run the comparison.</p>
+      <div class="verdict-lines" id="verdict-lines"></div>
+    </article>
+  </section>
+</main>
+
+<script>
+(() => {
+"use strict";
+
+/* ================================================================
+   1. Settings
+   ================================================================ */
+const query = new URLSearchParams(location.search);
+// Served by the API: same address. Opened as a file: the API on this computer.
+const API_BASE = (query.get("api") || (location.protocol.startsWith("http") ? location.origin : "http://127.0.0.1:8000")).replace(/\/+$/, "");
+const START_COMMAND = "python -m uvicorn api.app:app";
+const MAX_MB = 10;                       // same limit as the API
+const ACCEPTED = ["image/jpeg", "image/png", "image/webp", "image/bmp"];
+const SCAN_MIN_MS = 500;                 // the scan line stays visible at least this long
+const LIVE_INTERVAL_MS = 300;            // one webcam frame at most every 300 ms
+const LIVE_SIDE = 0.62;                  // the target square: 62% of the shorter side (CSS: 62cqmin)
+const SURE = 0.5;                        // below this the result is shown as "not sure"
+const STEADY = 0.7, STEADY_MS = 1000, GONE_MS = 1500;   // rule for logging live items automatically
+
+/* The 12 classes: bin category, bin name (same as the API), disposal tip and environmental note. */
+const CATEGORIES = {
+  recyclable: { badge: "RECYCLABLE", name: "Recyclable", color: "var(--c-recyclable)" },
+  glass:      { badge: "RECYCLABLE", name: "Recyclable", color: "var(--c-glass)" },
+  compost:    { badge: "COMPOSTABLE", name: "Compostable", color: "var(--c-compost)" },
+  hazard:     { badge: "HAZARDOUS E-WASTE", name: "Hazardous", color: "var(--c-hazard)" },
+  textile:    { badge: "TEXTILE REUSE / DONATION", name: "Textile", color: "var(--c-textile)" },
+  general:    { badge: "GENERAL WASTE", name: "General waste", color: "var(--c-general)" },
+};
+const GLASS_TIP = "Rinse it and take off lids and corks. Window glass, mirrors and ceramics do not belong in the glass bank.";
+const GLASS_IMPACT = "Glass can be melted down and made into new glass again and again without losing quality.";
+const PAPER_IMPACT = "Paper fibres can be recycled several times, which saves trees, water and energy.";
+const TEXTILE_IMPACT = "Making new clothes and shoes takes a lot of water and energy. Every item worn again saves that.";
+const CLASSES = {
+  plastic:       { cat: "recyclable", bin: "Plastic recycling", tip: "Empty and rinse it, squash bottles flat and put the cap back on.", impact: "Recycled plastic replaces new plastic made from oil and keeps the item out of landfill and the sea." },
+  paper:         { cat: "recyclable", bin: "Paper and cardboard recycling", tip: "Keep it dry and clean. Greasy or wet paper goes in general waste.", impact: PAPER_IMPACT },
+  cardboard:     { cat: "recyclable", bin: "Paper and cardboard recycling", tip: "Flatten boxes and remove tape and plastic windows.", impact: PAPER_IMPACT },
+  metal:         { cat: "recyclable", bin: "Metal recycling", tip: "Rinse cans. Aerosol cans go in only when completely empty.", impact: "Recycling aluminium takes about 95% less energy than making it from ore, and metal can be recycled again and again." },
+  "white-glass": { cat: "glass", bin: "Glass recycling (clear)", tip: GLASS_TIP, impact: GLASS_IMPACT },
+  "green-glass": { cat: "glass", bin: "Glass recycling (green)", tip: GLASS_TIP, impact: GLASS_IMPACT },
+  "brown-glass": { cat: "glass", bin: "Glass recycling (brown)", tip: GLASS_TIP, impact: GLASS_IMPACT },
+  biological:    { cat: "compost", bin: "Organic waste / compost", tip: "Take it out of any bag or packaging before it goes in the compost.", impact: "In landfill, food waste rots without air and gives off methane, a strong greenhouse gas. Compost turns it back into soil." },
+  battery:       { cat: "hazard", bin: "Hazardous waste (battery collection point)", tip: "Never put it in a household bin: crushed batteries can start fires. Tape the terminals of lithium batteries and take them to a collection point.", impact: "Batteries hold metals that can leak into soil and water. A collection point recovers them safely." },
+  clothes:       { cat: "textile", bin: "Textile reuse", tip: "Donate clean clothes in good condition. Worn-out fabric goes to textile collection, not the bin.", impact: TEXTILE_IMPACT },
+  shoes:         { cat: "textile", bin: "Textile reuse", tip: "Tie the pair together so the shoes stay matched when they are donated.", impact: TEXTILE_IMPACT },
+  trash:         { cat: "general", bin: "General waste (not recyclable)", tip: "Bag it for general waste. Keeping it out of the recycling stops it spoiling a whole load.", impact: "This item cannot be recycled, but putting it in the right bin keeps everything else recyclable." },
+};
+const COUNT_GROUPS = [   // categories in the conveyor counters (glass counts as recyclable)
+  { key: "recyclable", cats: ["recyclable", "glass"] },
+  { key: "compost", cats: ["compost"] },
+  { key: "hazard", cats: ["hazard"] },
+  { key: "textile", cats: ["textile"] },
+  { key: "general", cats: ["general"] },
+];
+
+/* Used only while the API is offline: the real sizes and test results from the notebooks. */
+const FALLBACK_MODELS = [
+  { id: "mobilenet_v2", title: "MobileNetV2", size_mb: 9.1, gradcam: true, test_accuracy: 0.9633 },
+  { id: "efficientnet_b0", title: "EfficientNetB0", size_mb: 16.3, gradcam: true, test_accuracy: 0.9780 },
+  { id: "resnet50", title: "ResNet50", size_mb: 94.3, gradcam: true, test_accuracy: 0.9707 },
+  { id: "densenet121", title: "DenseNet121", size_mb: 28.2, gradcam: true, test_accuracy: 0.9728 },
+  { id: "convnext_tiny", title: "ConvNeXt-Tiny", size_mb: 111.3, gradcam: true, test_accuracy: 0.9810 },
+  { id: "quantized", title: "ConvNeXt-Tiny int8 (ONNX)", size_mb: 28.3, gradcam: false, test_accuracy: null },
+];
+const DEMO_MS = { mobilenet_v2: 37, efficientnet_b0: 40, resnet50: 115, densenet121: 99, convnext_tiny: 146, quantized: 120 };
+const DEFAULT_MODEL = {             // best model for photos, fastest for the camera
+  scan: ["convnext_tiny"], hud: ["mobilenet_v2"], a: ["convnext_tiny"], b: ["mobilenet_v2", "quantized"],
+};
+
+/* ================================================================
+   2. Helpers
+   ================================================================ */
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const pct = value => `${(value * 100).toFixed(1)}%`;
+const pretty = label => { const text = label.replace(/-/g, " "); return text.charAt(0).toUpperCase() + text.slice(1); };
+const classInfo = label => CLASSES[label] || { cat: "general", bin: "Unknown bin", tip: "", impact: "" };
+const categoryOf = label => CATEGORIES[classInfo(label).cat];
+
+/** Creates an element. Props go to properties, except class, style and data-* attributes. */
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === "class") node.className = value;
+    else if (key === "style") node.style.cssText = value;
+    else if (key.startsWith("data-") || key.startsWith("aria-")) node.setAttribute(key, value);
+    else node[key] = value;
+  }
+  node.append(...children.filter(child => child !== null && child !== undefined && child !== false));
+  return node;
+}
+
+function setBadge(badge, category) {
+  badge.textContent = category.badge;
+  badge.style.setProperty("--badge", category.color);
+  badge.hidden = false;
+}
+
+/* ================================================================
+   3. State
+   ================================================================ */
+const state = {
+  online: false,
+  demo: false,
+  models: [],               // from GET /health
+  modelsKey: "",
+  tab: "scanner",
+  offlineWarned: false,
+  scan: { photo: null, result: null, token: 0, xray: false },
+  arena: { photo: null, token: 0, cam: false, results: { a: null, b: null } },
+};
+const selects = { scan: $("#scan-model"), hud: $("#hud-model"), a: $("#arena-a"), b: $("#arena-b") };
+const modelList = () => (state.models.length ? state.models : FALLBACK_MODELS);
+const modelInfo = id => modelList().find(model => model.id === id);
+
+/* ================================================================
+   4. Messages (banner)
+   ================================================================ */
+const banner = $("#banner");
+function showBanner(message, kind = "error", offerDemo = false) {
+  $("#banner-text").textContent = message;
+  banner.classList.toggle("info", kind === "info");
+  $("#banner-demo").hidden = !offerDemo || state.online;
+  banner.hidden = false;
+}
+function hideBanner() { banner.hidden = true; }
+const offlineMessage = () =>
+  `The API is not reachable at ${API_BASE}. Start it from the project folder with "${START_COMMAND}", or switch on demo mode to preview the page.`;
+$("#banner-close").addEventListener("click", hideBanner);
+$("#banner-demo").addEventListener("click", () => setDemo(true));
+
+/* ================================================================
+   5. API
+   ================================================================ */
+class ApiError extends Error {}
+
+/** fetch with a time limit and readable error messages. */
+async function fetchJson(path, options = {}, timeoutMs = 30000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(API_BASE + path, { ...options, signal: controller.signal, cache: "no-store" });
+    let body = null;
+    try { body = await response.json(); } catch { /* not JSON */ }
+    if (!response.ok) {
+      let detail = body && body.detail;
+      if (Array.isArray(detail)) detail = detail.map(item => item.msg).join("; ");
+      throw new ApiError(detail || `The API answered with error ${response.status}.`);
+    }
+    return body;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (error.name === "AbortError") throw new ApiError("The API took too long to answer. Try again, or pick a faster model.");
+    setOffline();
+    throw new ApiError(offlineMessage());
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** POST /predict, or a made-up answer in demo mode. */
+async function predict(blob, model, gradcam, timeoutMs = 30000, demoSeed = null) {
+  if (state.demo) return demoPredict(blob, model, gradcam, demoSeed);
+  const form = new FormData();
+  form.append("file", blob, blob.name || "frame.jpg");
+  form.append("model", model);
+  form.append("gradcam", gradcam ? "true" : "false");
+  const started = performance.now();
+  const result = await fetchJson("/predict", { method: "POST", body: form }, timeoutMs);
+  result.round_trip_ms = performance.now() - started;
+  return result;
+}
+
+/* Health check: every 15 s while online, every 4 s while offline. */
+let healthTimer = null;
+async function checkHealth() {
+  clearTimeout(healthTimer);
+  let health = null;
+  try {
+    health = await fetchJson("/health", {}, 4000);
+  } catch { /* offline, handled below */ }
+  if (health && health.models && health.models.length) setOnline(health);
+  else setOffline(health);
+  healthTimer = setTimeout(checkHealth, state.online ? 15000 : 4000);
+}
+
+function setOnline(health) {
+  const wasOffline = !state.online;
+  state.online = true;
+  state.models = health.models;
+  if (state.demo) {
+    setDemo(false);
+    showBanner("The API is online, so demo mode was switched off. Every result now comes from the trained models.", "info");
+  } else if (wasOffline && state.offlineWarned) {
+    hideBanner();
+  }
+  state.offlineWarned = false;
+  fillModelSelects();
+  updateStatus();
+}
+
+function setOffline(health) {
+  state.online = false;
+  updateStatus();
+  if (!state.demo && !state.offlineWarned) {
+    state.offlineWarned = true;
+    showBanner(health ? "The API is running but found no trained models in the models/ folder." : offlineMessage(), "error", true);
+  }
+}
+
+function updateStatus() {
+  const pill = $("#status-pill");
+  const toggle = $("#demo-toggle");
+  toggle.disabled = state.online;                      // real results only, whenever the API is there
+  toggle.checked = state.demo;
+  toggle.parentElement.title = state.online ? "Not needed: the API is online" : "Made-up results so the page can be previewed without the API";
+  const [mode, text, extra] = state.demo ? ["demo", "Demo mode", ""]
+    : state.online ? ["online", "API online", `, ${state.models.length} models`] : ["offline", "API offline", ""];
+  pill.dataset.state = mode;
+  $("#status-text").textContent = text;
+  $("#status-extra").textContent = extra;
+  $$("[data-demo]").forEach(node => { if (!state.demo) node.hidden = true; });
+  $("#hud-demo").hidden = !state.demo;
+}
+
+function setDemo(on) {
+  state.demo = on && !state.online;
+  if (state.demo) hideBanner();
+  fillModelSelects();
+  updateStatus();
+}
+$("#demo-toggle").addEventListener("change", event => setDemo(event.target.checked));
+$("#status-pill").addEventListener("click", checkHealth);
+
+/* Fills the four model menus; keeps the current choices when the list is refreshed. */
+function fillModelSelects() {
+  const models = modelList();
+  const key = models.map(model => `${model.id}:${model.title}`).join();
+  if (key === state.modelsKey) return;
+  state.modelsKey = key;
+  for (const [name, select] of Object.entries(selects)) {
+    const previous = select.value;
+    select.replaceChildren(...models.map(model => el("option", { value: model.id, textContent: model.title })));
+    const wanted = [previous, ...DEFAULT_MODEL[name]].find(id => models.some(model => model.id === id));
+    select.value = wanted || models[Math.min(name === "b" ? 1 : 0, models.length - 1)].id;
+  }
+  updateXrayAvailability();
+}
+
+/* ================================================================
+   6. Demo mode (only while the API is offline)
+   ================================================================ */
+function seedOf(blob, extra = "") {
+  let hash = 2166136261 ^ blob.size;
+  for (const char of `${blob.name || ""}|${blob.lastModified || 0}|${extra}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return hash >>> 0;
+}
+function randomFrom(seed) {   // small seeded random generator (mulberry32)
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function demoHeatMap(random) {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 96, height: 96 });
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#000004";
+  ctx.fillRect(0, 0, 96, 96);
+  const x = 30 + random() * 36, y = 30 + random() * 36;
+  const gradient = ctx.createRadialGradient(x, y, 2, x, y, 44);
+  [["#fcffa4", 0], ["#f98e09", .25], ["#bc3754", .5], ["#57106e", .75], ["#000004", 1]].forEach(([c, o]) => gradient.addColorStop(o, c));
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 96, 96);
+  return canvas.toDataURL("image/png");
+}
+async function demoPredict(blob, model, gradcam, seed) {
+  const labels = Object.keys(CLASSES);
+  const photoSeed = seed ?? seedOf(blob);
+  const random = randomFrom(photoSeed ^ seedOf({ size: 0 }, model));
+  const main = labels[photoSeed % labels.length];          // the same photo gives mostly the same answer
+  const first = random() < 0.85 ? main : labels[Math.floor(random() * labels.length)];
+  const others = labels.filter(label => label !== first).sort(() => random() - 0.5);
+  const c1 = 0.55 + random() * 0.42, c2 = (1 - c1) * (0.45 + random() * 0.4), c3 = (1 - c1 - c2) * (0.3 + random() * 0.5);
+  const info = modelInfo(model) || { title: model, size_mb: 0, gradcam: false };
+  const ms = (DEMO_MS[model] || 50) * (0.85 + random() * 0.3);
+  await sleep(Math.min(ms, 250) + 60);
+  const withCam = gradcam && info.gradcam;
+  return {
+    model, title: info.title, demo: true,
+    inference_time_ms: +ms.toFixed(1), model_size_mb: info.size_mb, round_trip_ms: ms + 20,
+    top3: [[first, c1], [others[0], c2], [others[1], c3]].map(([label, confidence]) => ({ label, confidence, recycling_bin: CLASSES[label].bin })),
+    gradcam_base64: withCam ? demoHeatMap(random) : null,
+    gradcam_ms: withCam ? +(ms * 2.2).toFixed(1) : null,
+  };
+}
+
+/* ================================================================
+   7. Photos: checks, loading, stage
+   ================================================================ */
+function checkFile(file) {
+  if (!file) return "No file was chosen.";
+  const byExtension = /\.(jpe?g|png|webp|bmp)$/i.test(file.name || "");
+  if (!ACCEPTED.includes(file.type) && !(file.type === "" && byExtension))
+    return `"${file.name}" is not a JPG, PNG, WebP or BMP image. Choose a photo in one of these formats.`;
+  if (file.size === 0) return `"${file.name}" is empty.`;
+  if (file.size > MAX_MB * 1e6) return `"${file.name}" is ${(file.size / 1e6).toFixed(1)} MB. The limit is ${MAX_MB} MB.`;
+  return null;
+}
+
+function loadPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => resolve({ blob: file, url, width: image.naturalWidth, height: image.naturalHeight, name: file.name });
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error(`"${file.name}" could not be opened as an image. The file may be damaged.`)); };
+    image.src = url;
+  });
+}
+
+function releasePhoto(photo) {   // frees the memory of a photo nobody shows any more
+  if (photo && photo !== state.scan.photo && photo !== state.arena.photo) URL.revokeObjectURL(photo.url);
+}
+
+/** Shows a photo in a box (.drop or .frame) at the largest size that fits. */
+function setStagePhoto(box, photo) {
+  const stage = $(".stage", box);
+  $(".photo", stage).src = photo.url;
+  setStageXray(stage, null, false);
+  stage.dataset.w = photo.width;
+  stage.dataset.h = photo.height;
+  stage.hidden = false;
+  box.classList.add("has-photo");
+  const empty = $(".drop-empty, .frame-empty", box);
+  if (empty) empty.hidden = true;
+  fitStage(box);
+}
+function fitStage(box) {
+  const stage = $(".stage", box);
+  if (!stage || stage.hidden || !box.clientWidth) return;
+  const style = getComputedStyle(box);
+  const width = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const maxHeight = parseFloat(box.dataset.maxh || 420);
+  const scale = Math.min(width / stage.dataset.w, maxHeight / stage.dataset.h);
+  stage.style.width = `${Math.floor(stage.dataset.w * scale)}px`;
+  stage.style.height = `${Math.floor(stage.dataset.h * scale)}px`;
+}
+const resizeWatcher = new ResizeObserver(entries => entries.forEach(entry => fitStage(entry.target)));
+$$(".drop, .frame").forEach(box => resizeWatcher.observe(box));
+
+function setStageXray(stage, base64, show, opacity = 0.55) {
+  const layer = $(".xray", stage);
+  if (base64) {
+    layer.src = base64.startsWith("data:") ? base64 : `data:image/png;base64,${base64}`;
+    stage.dataset.xray = "1";
+  } else {
+    layer.removeAttribute("src");
+    delete stage.dataset.xray;
+  }
+  stage.style.setProperty("--xray", opacity);
+  stage.classList.toggle("show-xray", Boolean(show && stage.dataset.xray));
+}
+
+/** Click, keyboard, drag and drop on an upload box. */
+function makeDropZone(zone, input, onFile) {
+  zone.addEventListener("click", () => input.click());
+  zone.addEventListener("keydown", event => {
+    if (zone.tagName !== "BUTTON" && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); input.click(); }
+  });
+  input.addEventListener("change", () => { if (input.files[0]) onFile(input.files[0]); input.value = ""; });
+  zone.addEventListener("dragover", event => { event.preventDefault(); zone.classList.add("dragging"); });
+  zone.addEventListener("dragleave", event => { if (!zone.contains(event.relatedTarget)) zone.classList.remove("dragging"); });
+  zone.addEventListener("drop", event => {
+    event.preventDefault();
+    zone.classList.remove("dragging");
+    const file = event.dataTransfer.files[0];
+    if (file) onFile(file);
+    else showBanner("Drop an image file from your computer. A picture dragged from another web page cannot be read.");
+  });
+}
+// A file dropped next to a box must not replace the page.
+["dragover", "drop"].forEach(type => window.addEventListener(type, event => event.preventDefault()));
+
+/** Renders the three bars. */
+function renderTop3(list, top3) {
+  list.replaceChildren(...top3.map(prediction => {
+    const fill = el("span", { class: "fill" });
+    fill.style.setProperty("--fill", categoryOf(prediction.label).color);
+    requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = `${Math.max(prediction.confidence * 100, 0.6)}%`; }));
+    return el("li", {},
+      el("span", { class: "name", textContent: pretty(prediction.label) }),
+      el("span", { class: "pct", textContent: pct(prediction.confidence) }),
+      el("span", { class: "bar" }, fill));
+  }));
+}
+
+/* ================================================================
+   8. Tab 1 - Smart Scanner
+   ================================================================ */
+const scanDrop = $("#scan-drop");
+const scanStage = $(".stage", scanDrop);
+const xrayButton = $("#xray-toggle");
+const xrayOpacity = $("#xray-opacity");
+
+async function setScanPhoto(file) {
+  const problem = checkFile(file);
+  if (problem) return showBanner(problem);
+  let photo;
+  try { photo = await loadPhoto(file); } catch (error) { return showBanner(error.message); }
+  hideBanner();
+  const old = state.scan.photo;
+  state.scan.photo = photo;
+  state.scan.result = null;
+  releasePhoto(old);
+  setStagePhoto(scanDrop, photo);
+  $("#arena-reuse").disabled = false;
+  runScan();
+}
+
+async function runScan() {
+  const photo = state.scan.photo;
+  if (!photo) return;
+  const model = selects.scan.value;
+  const info = modelInfo(model);
+  const token = ++state.scan.token;        // a newer scan makes older answers obsolete
+  scanStage.classList.add("scanning");
+  $("#scan-again").disabled = true;
+  try {
+    const [result] = await Promise.all([predict(photo.blob, model, Boolean(info && info.gradcam)), sleep(SCAN_MIN_MS)]);
+    if (token !== state.scan.token) return;
+    state.scan.result = result;
+    renderScan(result);
+    if (!banner.classList.contains("info")) hideBanner();
+  } catch (error) {
+    if (token === state.scan.token) showBanner(error.message, "error", !state.online);
+  } finally {
+    if (token === state.scan.token) {
+      scanStage.classList.remove("scanning");
+      $("#scan-again").disabled = false;
+    }
+  }
+}
+
+function renderScan(result) {
+  const top = result.top3[0];
+  const info = classInfo(top.label);
+  const category = CATEGORIES[info.cat];
+  const card = $("#bin-card");
+  card.style.setProperty("--bin", category.color);
+  card.classList.add("has-result");
+  $("#bin-empty").hidden = true;
+  $("#bin-result").hidden = false;
+  $("#bin-class").textContent = pretty(top.label);
+  $("#bin-conf").textContent = pct(top.confidence);
+  setBadge($("#bin-badge"), category);
+  $("#bin-route").textContent = top.recycling_bin || info.bin;
+  $("#bin-tip").textContent = info.tip;
+  $("#bin-low").hidden = top.confidence >= SURE;
+  $("[data-demo]", card).hidden = !result.demo;
+
+  renderTop3($("#scan-top3"), result.top3);
+
+  const model = modelInfo(result.model);
+  $("#t-model").textContent = `${result.title || result.model}${result.demo ? " (demo numbers)" : ""}`;
+  $("#t-ms").textContent = result.inference_time_ms.toFixed(1);
+  $("#t-mb").textContent = result.model_size_mb.toFixed(1);
+  $("#t-cam").textContent = result.gradcam_ms == null ? "—" : result.gradcam_ms.toFixed(0);
+  $("#t-acc").textContent = model && model.test_accuracy != null ? pct(model.test_accuracy) : "—";
+  $("#t-impact").textContent = info.impact;
+
+  setStageXray(scanStage, result.gradcam_base64, state.scan.xray, xrayOpacity.value / 100);
+  updateXrayAvailability();
+}
+
+function updateXrayAvailability() {
+  const info = modelInfo(selects.scan.value);
+  const available = Boolean(info && info.gradcam);
+  xrayButton.disabled = !available;
+  xrayOpacity.disabled = !available;
+  let note;
+  if (!available) note = "Grad-CAM needs a PyTorch model. The int8 ONNX file has no gradients, so pick another model to see it.";
+  else if (state.scan.xray && scanStage.dataset.xray) note = "Bright areas pushed the model towards its answer. The dark edge is the part of the photo the model never sees: it only looks at the centre.";
+  else note = "Grad-CAM shows which parts of the photo the model looked at.";
+  $("#xray-note").textContent = note;
+}
+
+makeDropZone(scanDrop, $("#scan-file"), setScanPhoto);
+$("#scan-choose").addEventListener("click", () => $("#scan-file").click());
+$("#scan-again").addEventListener("click", runScan);
+selects.scan.addEventListener("change", () => { updateXrayAvailability(); runScan(); });
+xrayButton.addEventListener("click", () => {
+  state.scan.xray = !state.scan.xray;
+  xrayButton.setAttribute("aria-pressed", String(state.scan.xray));
+  scanStage.classList.toggle("show-xray", Boolean(state.scan.xray && scanStage.dataset.xray));
+  updateXrayAvailability();
+});
+xrayOpacity.addEventListener("input", () => {
+  $("#xray-opacity-out").textContent = `${xrayOpacity.value}%`;
+  scanStage.style.setProperty("--xray", xrayOpacity.value / 100);
+});
+
+// Paste a photo with Ctrl+V on the Smart Scanner or the Model Arena.
+document.addEventListener("paste", event => {
+  const file = [...(event.clipboardData?.files || [])].find(item => item.type.startsWith("image/"));
+  if (!file) return;
+  if (state.tab === "scanner") setScanPhoto(file);
+  else if (state.tab === "arena") setArenaPhoto(file);
+});
+
+/* ================================================================
+   9. Tab 2 - Live Vision HUD
+   ================================================================ */
+const video = $("#video");
+const viewport = $("#viewport");
+const frameCanvas = Object.assign(document.createElement("canvas"), { width: 320, height: 320 });
+const hud = {
+  stream: null, timer: null,
+  smooth: {}, top: null,
+  steady: { label: null, since: 0 }, lastLogged: null, lastSureAt: 0,
+  frames: 0, scans: 0, tick: performance.now(), generation: 0,
+  log: [],
+};
+
+function cameraMessage(error) {
+  switch (error && error.name) {
+    case "NotAllowedError":
+    case "SecurityError": return "Camera access is blocked. Click the camera icon in the address bar, allow the camera, then press Start camera.";
+    case "NotFoundError":
+    case "OverconstrainedError": return "No camera was found. Connect a webcam and press Start camera again.";
+    case "NotReadableError":
+    case "AbortError": return "The camera is busy in another app (Zoom, Teams, or the OpenCV webcam window). Close that app and press Start camera again.";
+    default: return `The camera could not start: ${(error && error.message) || "unknown error"}.`;
+  }
+}
+
+async function startCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+    return showBanner("This browser cannot open the camera from here. Open the page at http://127.0.0.1:8000 in Chrome or Edge.");
+  $("#cam-start").disabled = true;
+  try {
+    hud.stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  } catch (error) {
+    $("#cam-start").disabled = false;
+    return showBanner(cameraMessage(error));
+  }
+  video.srcObject = hud.stream;
+  await video.play().catch(() => {});
+  hud.smooth = {};
+  hud.top = null;
+  viewport.classList.add("live");
+  $("#live-dot").classList.add("on");
+  $("#viewport-off").hidden = true;
+  $("#cam-stop").disabled = false;
+  $("#log-item").disabled = false;
+  renderTarget(null, "Looking…");
+  countFrames();
+  scheduleLive(0);
+}
+
+function stopCamera() {
+  clearTimeout(hud.timer);
+  if (hud.stream) hud.stream.getTracks().forEach(track => track.stop());
+  hud.stream = null;
+  video.srcObject = null;
+  viewport.classList.remove("live");
+  viewport.style.removeProperty("--target");
+  $("#live-dot").classList.remove("on");
+  $("#viewport-off").hidden = false;
+  $("#cam-start").disabled = false;
+  $("#cam-stop").disabled = true;
+  $("#log-item").disabled = true;
+  $("#hud-ms").textContent = "—";
+  $("#hud-rtt").textContent = "—";
+  renderTarget(null, "Camera off");
+}
+
+function scheduleLive(delay) {
+  clearTimeout(hud.timer);
+  hud.timer = setTimeout(liveStep, delay);
+}
+
+/** One step: crop the square, send it, show the answer. The next step waits for this one. */
+async function liveStep() {
+  if (!hud.stream) return;
+  const started = performance.now();
+  let wait = LIVE_INTERVAL_MS;
+  if (state.tab === "hud" && !document.hidden && video.readyState >= 2) {
+    try {
+      const frame = await grabFrame();
+      const seed = Math.floor(Date.now() / 3500);      // demo mode: the made-up label changes every 3.5 s
+      const result = await predict(frame, selects.hud.value, false, 8000, seed);
+      if (hud.stream) onLiveResult(result);
+    } catch (error) {
+      renderTarget(null, state.online ? "No answer" : "API offline", error.message.split(". ")[0]);
+      wait = 1500;
+    }
+  }
+  if (hud.stream) scheduleLive(Math.max(0, wait - (performance.now() - started)));
+}
+
+/** The part of the camera picture inside the target square, as a 320x320 JPEG. */
+function grabFrame() {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const cw = viewport.clientWidth, ch = viewport.clientHeight;
+  const scale = Math.max(cw / vw, ch / vh);                  // object-fit: cover
+  const side = Math.min((LIVE_SIDE * Math.min(cw, ch)) / scale, vw, vh);
+  frameCanvas.getContext("2d").drawImage(video, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, 320, 320);
+  return new Promise((resolve, reject) =>
+    frameCanvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error("Could not read a camera frame."))), "image/jpeg", 0.88));
+}
+
+function onLiveResult(result) {
+  hud.scans += 1;
+  // Average over the last frames so that the label does not flicker.
+  const current = Object.fromEntries(result.top3.map(p => [p.label, p.confidence]));
+  const first = Object.keys(hud.smooth).length === 0;
+  const next = {};
+  for (const label of new Set([...Object.keys(hud.smooth), ...Object.keys(current)])) {
+    const value = first ? current[label] || 0 : 0.6 * (hud.smooth[label] || 0) + 0.4 * (current[label] || 0);
+    if (value >= 0.01) next[label] = value;
+  }
+  hud.smooth = next;
+  const [label, confidence] = Object.entries(next).sort((x, y) => y[1] - x[1])[0] || [null, 0];
+  hud.top = label && confidence >= SURE ? { label, confidence, bin: classInfo(label).bin } : null;
+
+  $("#hud-ms").textContent = result.inference_time_ms.toFixed(1);
+  $("#hud-rtt").textContent = Math.round(result.round_trip_ms || 0);
+  renderTarget(hud.top, "Not sure", "Move one item into the square");
+  autoLog();
+}
+
+function renderTarget(top, idleTitle, idleText = "Hold one item inside the square") {
+  if (top) {
+    viewport.style.setProperty("--target", categoryOf(top.label).color);
+    $("#target-class").textContent = `${top.label.toUpperCase()} • ${Math.round(top.confidence * 100)}%`;
+    $("#target-route").textContent = `ROUTE → ${top.bin}`;
+  } else {
+    viewport.style.removeProperty("--target");
+    $("#target-class").textContent = idleTitle;
+    $("#target-route").textContent = idleText;
+  }
+}
+
+/** Logs an item once it has been steady for a second; the same class again only after the square was empty. */
+function autoLog() {
+  const now = performance.now();
+  const top = hud.top;
+  if (top && top.confidence >= STEADY) {
+    hud.lastSureAt = now;
+    if (hud.steady.label !== top.label) hud.steady = { label: top.label, since: now };
+    else if ($("#auto-log").checked && now - hud.steady.since >= STEADY_MS && top.label !== hud.lastLogged) logItem();
+  } else if (now - hud.lastSureAt > GONE_MS) {
+    hud.lastLogged = null;
+    hud.steady = { label: null, since: 0 };
+  }
+}
+
+function logItem() {
+  const top = hud.top;
+  if (!top) return showBanner("Nothing is recognised yet. Hold one item inside the square, then press Log item.", "info");
+  hud.lastLogged = top.label;
+  hud.log.unshift({ time: new Date(), ...top, demo: state.demo });
+  hud.log.length = Math.min(hud.log.length, 200);
+  renderLog();
+}
+
+function renderLog() {
+  const feed = $("#feed");
+  feed.hidden = hud.log.length === 0;
+  $("#feed-empty").hidden = hud.log.length > 0;
+  feed.replaceChildren(...hud.log.slice(0, 60).map(item => {
+    const dot = el("span", { class: "dot" });
+    dot.style.setProperty("--c", categoryOf(item.label).color);
+    return el("li", {},
+      el("time", { textContent: item.time.toLocaleTimeString([], { hour12: false }) }),
+      dot,
+      el("span", { class: "what" }, pretty(item.label), el("small", { textContent: item.bin + (item.demo ? " (demo)" : "") })),
+      el("span", { class: "conf", textContent: `${Math.round(item.confidence * 100)}%` }));
+  }));
+  renderCounters();
+}
+
+function renderCounters() {
+  const total = hud.log.length;
+  const count = cats => hud.log.filter(item => cats.includes(classInfo(item.label).cat)).length;
+  $("#c-total").textContent = total;
+  $("#c-recyclable").textContent = total ? `${Math.round((count(["recyclable", "glass"]) / total) * 100)}%` : "0%";
+  $("#mini-counts").replaceChildren(...COUNT_GROUPS.map(group => {
+    const dot = el("span", { class: "dot" });
+    dot.style.setProperty("--c", CATEGORIES[group.key].color);
+    return el("li", {}, dot, el("span", { textContent: CATEGORIES[group.key].name }), el("span", { class: "n", textContent: count(group.cats) }));
+  }));
+}
+
+/* FPS of the camera picture, and scans per second, updated every second. */
+function countFrames() {
+  const generation = ++hud.generation;      // a restarted camera must not count frames twice
+  const onFrame = () => { if (!hud.stream || generation !== hud.generation) return; hud.frames += 1; next(); };
+  const next = () => (video.requestVideoFrameCallback ? video.requestVideoFrameCallback(onFrame) : requestAnimationFrame(onFrame));
+  next();
+}
+setInterval(() => {
+  const now = performance.now();
+  const seconds = (now - hud.tick) / 1000;
+  $("#hud-fps").textContent = hud.stream ? Math.round(hud.frames / seconds) : 0;
+  $("#hud-rate").textContent = hud.stream ? (hud.scans / seconds).toFixed(1) : "0.0";
+  hud.frames = 0;
+  hud.scans = 0;
+  hud.tick = now;
+}, 1000);
+
+$("#cam-start").addEventListener("click", startCamera);
+$("#cam-stop").addEventListener("click", stopCamera);
+$("#log-item").addEventListener("click", logItem);
+$("#log-clear").addEventListener("click", () => { hud.log = []; hud.lastLogged = null; renderLog(); });
+selects.hud.addEventListener("change", () => { hud.smooth = {}; hud.top = null; });
+document.addEventListener("keydown", event => {
+  if (event.key.toLowerCase() === "l" && state.tab === "hud" && hud.stream && !event.target.closest("input, select, textarea")) logItem();
+});
+window.addEventListener("pagehide", stopCamera);
+renderCounters();
+
+/* ================================================================
+   10. Tab 3 - Model Arena
+   ================================================================ */
+const sides = { a: $('.side[data-side="a"]'), b: $('.side[data-side="b"]') };
+
+async function setArenaPhoto(file) {
+  const problem = checkFile(file);
+  if (problem) return showBanner(problem);
+  let photo;
+  try { photo = await loadPhoto(file); } catch (error) { return showBanner(error.message); }
+  hideBanner();
+  showArenaPhoto(photo);
+}
+
+function showArenaPhoto(photo) {
+  const old = state.arena.photo;
+  state.arena.photo = photo;
+  releasePhoto(old);
+  $("#arena-drop").replaceChildren(el("img", { src: photo.url, alt: "Photo to compare" }));
+  $("#arena-photo-name").textContent = photo.name || "Photo from the Smart Scanner";
+  for (const side of Object.values(sides)) setStagePhoto($(".frame", side), photo);
+  for (const key of ["a", "b"]) clearSide(key, "Press Run comparison.");
+  resetVerdict();
+  $("#arena-run").disabled = false;
+}
+
+function clearSide(key, message) {
+  state.arena.results[key] = null;
+  $(".side-result", sides[key]).replaceChildren(el("p", { class: "hint", textContent: message }));
+  const stage = $(".stage", sides[key]);
+  setStageXray(stage, null, false);
+}
+function resetVerdict(text = "Pick a photo and two models, then run the comparison.") {
+  $("#verdict-head").textContent = text;
+  $("#verdict-lines").replaceChildren();
+}
+
+async function runArena() {
+  const photo = state.arena.photo;
+  if (!photo) return showBanner("Choose a photo first: click the box at the top, or use the Smart Scanner photo.", "info");
+  const ids = { a: selects.a.value, b: selects.b.value };
+  const token = ++state.arena.token;
+  const wantCam = state.arena.cam;
+  $("#arena-run").disabled = true;
+  resetVerdict("Running both models on the same photo…");
+  for (const key of ["a", "b"]) {
+    clearSide(key, "Scanning…");
+    $(".stage", sides[key]).classList.add("scanning");
+  }
+  // Both requests leave together; the API runs one model at a time, so the timings stay fair.
+  const settled = await Promise.allSettled(["a", "b"].map(key => {
+    const info = modelInfo(ids[key]);
+    return Promise.all([predict(photo.blob, ids[key], wantCam && Boolean(info && info.gradcam)), sleep(SCAN_MIN_MS)]).then(([result]) => result);
+  }));
+  if (token !== state.arena.token) return;
+  ["a", "b"].forEach((key, index) => {
+    $(".stage", sides[key]).classList.remove("scanning");
+    const outcome = settled[index];
+    if (outcome.status === "fulfilled") renderSide(key, outcome.value);
+    else clearSide(key, outcome.reason.message);
+  });
+  const [a, b] = settled.map(outcome => (outcome.status === "fulfilled" ? outcome.value : null));
+  state.arena.results = { a, b };
+  markWinners(a, b);
+  renderVerdict(a, b);
+  if (!a || !b) showBanner(settled.find(o => o.status === "rejected").reason.message, "error", !state.online);
+  $("#arena-run").disabled = false;
+}
+
+function renderSide(key, result) {
+  const top = result.top3[0];
+  const model = modelInfo(result.model);
+  const list = el("ol", { class: "top3" });
+  renderTop3(list, result.top3);
+  const badge = el("span", { class: "badge" });
+  setBadge(badge, categoryOf(top.label));
+  const stat = (name, value, label) => el("div", { class: "stat", "data-stat": name },
+    el("div", { class: "value", textContent: value }), el("div", { class: "label", textContent: label }));
+  $(".side-result", sides[key]).replaceChildren(
+    el("div", { class: "side-class" }, el("strong", { textContent: pretty(top.label) }), badge),
+    list,
+    el("div", { class: "stats" },
+      stat("confidence", pct(top.confidence), "Confidence"),
+      stat("time", `${result.inference_time_ms.toFixed(1)} ms`, "Inference time"),
+      stat("size", `${result.model_size_mb.toFixed(1)} MB`, "Model size"),
+      stat("accuracy", model && model.test_accuracy != null ? pct(model.test_accuracy) : "—", "Test accuracy")));
+  if (result.demo) $(".side-result", sides[key]).append(el("p", { class: "demo-flag", textContent: "Demo result: made-up numbers, not from a model." }));
+  const stage = $(".stage", sides[key]);
+  const note = state.arena.cam && !result.gradcam_base64 && !(model && model.gradcam)
+    ? el("p", { class: "hint", textContent: "No Grad-CAM for the ONNX model: it has no gradients." }) : null;
+  if (note) $(".side-result", sides[key]).append(note);
+  setStageXray(stage, result.gradcam_base64, state.arena.cam, 0.55);
+}
+
+/** Highlights the faster time, the smaller size and the higher test accuracy. */
+function markWinners(a, b) {
+  if (!a || !b || a.model === b.model) return;
+  const values = r => ({ time: -r.inference_time_ms, size: -r.model_size_mb, accuracy: modelInfo(r.model)?.test_accuracy ?? null });
+  const va = values(a), vb = values(b);
+  for (const name of ["time", "size", "accuracy"]) {
+    if (va[name] == null || vb[name] == null || va[name] === vb[name]) continue;
+    const winner = va[name] > vb[name] ? "a" : "b";
+    $(`[data-stat="${name}"]`, sides[winner]).classList.add("win");
+  }
+}
+
+function renderVerdict(a, b) {
+  const lines = [];
+  if (!a || !b) { resetVerdict("One model did not answer, so there is nothing to compare."); return; }
+  const times = ratio => (ratio < 1.1 ? null : `${ratio.toFixed(1)}x`);
+  let head;
+  if (a.model === b.model) {
+    head = "Both sides use the same model. Pick two different models to see the trade-off.";
+  } else {
+    const [fast, slow] = a.inference_time_ms <= b.inference_time_ms ? [a, b] : [b, a];
+    const [small, big] = a.model_size_mb <= b.model_size_mb ? [a, b] : [b, a];
+    const speed = times(slow.inference_time_ms / Math.max(fast.inference_time_ms, 0.1));
+    const size = times(big.model_size_mb / Math.max(small.model_size_mb, 0.1));
+    if (speed && size && fast === small) head = `⚡ ${fast.title} is ${speed} faster and ${size} smaller than ${slow.title} on this image.`;
+    else if (speed && size) head = `⚡ ${fast.title} is ${speed} faster on this image, while ${small.title} is ${size} smaller.`;
+    else if (speed) head = `⚡ ${fast.title} is ${speed} faster than ${slow.title} on this image, at about the same size.`;
+    else if (size) head = `${small.title} is ${size} smaller than ${big.title}, and about as fast on this image.`;
+    else head = "Both models are about as fast and as large on this image.";
+  }
+  const ta = a.top3[0], tb = b.top3[0];
+  lines.push(ta.label === tb.label
+    ? el("p", { class: "agree", textContent: `✓ Both models agree: ${pretty(ta.label)} (${pct(ta.confidence)} and ${pct(tb.confidence)}).` })
+    : el("p", { class: "disagree", textContent: `✗ They disagree: ${a.title} says ${pretty(ta.label)} (${pct(ta.confidence)}), ${b.title} says ${pretty(tb.label)} (${pct(tb.confidence)}).` }));
+  const accA = modelInfo(a.model)?.test_accuracy, accB = modelInfo(b.model)?.test_accuracy;
+  if (accA != null && accB != null && a.model !== b.model)
+    lines.push(el("p", { textContent: `On the whole test set: ${a.title} ${pct(accA)}, ${b.title} ${pct(accB)} accuracy.` }));
+  if (a.demo || b.demo) lines.push(el("p", { class: "demo-flag", textContent: "Demo mode: these numbers are made up." }));
+  $("#verdict-head").textContent = head;
+  $("#verdict-lines").replaceChildren(...lines);
+}
+
+makeDropZone($("#arena-drop"), $("#arena-file"), setArenaPhoto);
+$("#arena-reuse").addEventListener("click", () => { if (state.scan.photo) showArenaPhoto(state.scan.photo); });
+$("#arena-run").addEventListener("click", runArena);
+$("#arena-cam").addEventListener("click", () => {
+  state.arena.cam = !state.arena.cam;
+  $("#arena-cam").setAttribute("aria-pressed", String(state.arena.cam));
+  const missing = ["a", "b"].some(key => {
+    const result = state.arena.results[key];
+    return result && !result.gradcam_base64 && modelInfo(result.model)?.gradcam;
+  });
+  if (state.arena.cam && missing) runArena();               // the heat maps were not asked for yet
+  else for (const key of ["a", "b"]) {
+    const stage = $(".stage", sides[key]);
+    stage.classList.toggle("show-xray", Boolean(state.arena.cam && stage.dataset.xray));
+  }
+});
+for (const key of ["a", "b"]) {
+  selects[key].addEventListener("change", () => {
+    if (!state.arena.photo) return;
+    clearSide(key, "Model changed. Press Run comparison.");
+    resetVerdict("Press Run comparison to compare the new pair.");
+  });
+}
+
+/* ================================================================
+   11. Tabs
+   ================================================================ */
+const tabs = $$(".tab");
+function showTab(name) {
+  state.tab = name;
+  for (const tab of tabs) {
+    const active = tab.dataset.tab === name;
+    tab.setAttribute("aria-selected", String(active));
+    tab.tabIndex = active ? 0 : -1;
+  }
+  for (const view of $$(".view")) view.hidden = view.dataset.view !== name;
+  if (name === "arena" && !state.arena.photo && state.scan.photo) showArenaPhoto(state.scan.photo);
+  requestAnimationFrame(() => $$(".drop, .frame").forEach(fitStage));
+}
+tabs.forEach((tab, index) => {
+  tab.addEventListener("click", () => showTab(tab.dataset.tab));
+  tab.addEventListener("keydown", event => {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    const next = tabs[(index + step + tabs.length) % tabs.length];
+    next.focus();
+    showTab(next.dataset.tab);
+  });
+});
+
+/* ================================================================
+   12. Start
+   ================================================================ */
+fillModelSelects();
+updateStatus();
+checkHealth();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+{
+  "name": "efficientnet_b0",
+  "title": "EfficientNetB0",
+  "test_accuracy": 0.9780077619663649,
+  "test_precision": 0.9707421949145942,
+  "test_recall": 0.9720872490882325,
+  "test_macro_f1": 0.9712721494586192,
+  "val_macro_f1": 0.9749311659664217,
+  "parameters": 4022920,
+  "size_mb": 16.259744,
+  "train_minutes": 22.067462543066675,
+  "tune_minutes": 4.920111188416665,
+  "epochs": 17,
+  "gpu_ms": 7.776766999995743,
+  "cpu_ms": 39.83721999975387,
+  "device": "Tesla T4",
+  "seed": 42,
+  "batch_size": 32,
+  "config": {
+    "unfrozen": "whole network",
+    "fine_tune_lr": 0.0003,
+    "head_lr": 0.001,
+    "stage1_val_f1": 0.9331312606775777
+  },
+  "per_class_f1": {
+    "battery": 0.9858,
+    "biological": 0.9898,
+    "brown-glass": 0.9724,
+    "cardboard": 0.9774,
+    "clothes": 0.9918,
+    "green-glass": 0.9783,
+    "metal": 0.9412,
+    "paper": 0.9747,
+    "plastic": 0.9531,
+    "shoes": 0.9766,
+    "trash": 0.9756,
+    "white-glass": 0.9386
+  }
+}
