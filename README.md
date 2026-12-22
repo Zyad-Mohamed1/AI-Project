@@ -143,8 +143,8 @@ docs/        figures and result files
 
 | Member | Model | Other work |
 |---|---|---|
-| Member 1 | ResNet50 (`03`) | data cleaning, split, preprocessing, baselines (`00`) |
-| Member 2 | DenseNet121 (`04`) | comparison and error analysis (`06`, sections 1-5), README |
-| Member 3 | EfficientNetB0 (`02`) | ONNX export and quantization (`06`, section 6) |
-| Member 4 | ConvNeXt-Tiny (`05`) | FastAPI backend (`api/`) |
-| Member 5 | MobileNetV2 (`01`) | web page and live webcam (`frontend/`) |
+| Zyad Mohamed Abdelrazek | ConvNeXt-Tiny (`05`) | comparison, error analysis, ONNX export and quantization (`06`); FastAPI backend (`api/`), web page and live webcam (`frontend/`), README |
+| Sondos Saeed Elsaid | ResNet50 (`03`) | |
+| Shahd Mohamed Abdallah | EfficientNetB0 (`02`) | |
+| Saied | MobileNetV2 (`01`) | data cleaning, split, preprocessing, MLP and custom CNN baselines (`00`) |
+| Zainab Abdo Mohamed | DenseNet121 (`04`) | |
